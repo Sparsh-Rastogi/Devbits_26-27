@@ -1,0 +1,3 @@
+Phase 2: Agentic AI & LangGraph (Weeks 6-8)
+
+Coming soon. When Phase 2 starts, this directory will mirror `rag/` (`index.html`, `requirements.txt`, `theory/`, `code/`, and `project_01/`).

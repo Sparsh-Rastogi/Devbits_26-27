@@ -1,0 +1,22 @@
+# Core LLM API & Configuration
+groq
+python-dotenv
+pydantic
+
+# Local Embeddings, Reranking & Math
+sentence-transformers
+numpy
+scikit-learn
+
+# Document Loading & Code-Aware Chunking
+pypdf
+tree-sitter
+tree-sitter-python
+
+# Vector Store & Hybrid Search
+chromadb
+rank-bm25
+
+# Evaluation Configs & Project UI
+pyyaml
+streamlit

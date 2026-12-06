@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Systems — Curriculum Viewer</title>
+
+  <!-- Highlight.js theme & core (CDN) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+
+  <!-- Marked.js for Markdown rendering (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg-elevated: #161b22;
+      --bg-hover: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-soft: rgba(88, 166, 255, 0.14);
+      --warn-bg: rgba(210, 153, 34, 0.14);
+      --warn-border: #d29922;
+      --code-bg: #0d1117;
+      --radius: 8px;
+      --sidebar-width: 290px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      background: var(--bg-elevated);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+    }
+
+    .sidebar-header {
+      padding: 18px 16px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-header h1 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-header p {
+      margin: 4px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .topic-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 8px 20px;
+    }
+
+    .week-label {
+      padding: 10px 10px 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .topic-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--text);
+      padding: 8px 10px;
+      margin: 2px 0;
+      cursor: pointer;
+      font-size: 0.86rem;
+      line-height: 1.35;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .topic-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .topic-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(88, 166, 255, 0.35);
+      color: #ffffff;
+    }
+
+    .topic-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      color: var(--accent);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 28px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .topic-meta {
+      min-width: 0;
+    }
+
+    .topic-meta .week-pill {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .topic-meta h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text);
+      box-shadow: 0 0 0 1px var(--border);
+    }
+
+    .content-wrap {
+      padding: 28px;
+      max-width: 920px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .banner-warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .banner-warn code {
+      background: rgba(0, 0, 0, 0.35);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .empty-state {
+      background: var(--bg-elevated);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 32px 24px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      margin: 0 0 8px;
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    .empty-state code {
+      color: var(--accent);
+      background: var(--bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* Markdown Typography */
+    .markdown-body {
+      line-height: 1.68;
+      font-size: 0.96rem;
+    }
+
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3 {
+      margin-top: 1.6em;
+      margin-bottom: 0.6em;
+      line-height: 1.3;
+    }
+
+    .markdown-body h1:first-child,
+    .markdown-body h2:first-child {
+      margin-top: 0;
+    }
+
+    .markdown-body p,
+    .markdown-body ul,
+    .markdown-body ol {
+      margin: 0 0 1em;
+    }
+
+    .markdown-body a {
+      color: var(--accent);
+    }
+
+    .markdown-body blockquote {
+      margin: 0 0 1em;
+      padding: 0.2em 1em;
+      border-left: 3px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1em 0;
+      font-size: 0.9rem;
+    }
+
+    .markdown-body th,
+    .markdown-body td {
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      text-align: left;
+    }
+
+    .markdown-body th {
+      background: var(--bg-elevated);
+    }
+
+    .markdown-body :not(pre) > code {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      padding: 0.15em 0.4em;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+    }
+
+    /* Code Blocks + Copy Button */
+    .code-block-wrapper {
+      position: relative;
+      margin: 1em 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--code-bg);
+    }
+
+    .code-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .copy-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 3px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--accent);
+      background: var(--bg-hover);
+    }
+
+    .copy-btn.copied {
+      border-color: #3fb950;
+      color: #3fb950;
+    }
+
+    .code-block-wrapper pre {
+      margin: 0;
+      overflow-x: auto;
+    }
+
+    .code-block-wrapper pre code.hljs {
+      padding: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      background: transparent;
+    }
+
+    @media (max-width: 780px) {
+      body {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        max-height: 42vh;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .content-wrap {
+        padding: 18px;
+      }
+      .topbar {
+        padding: 12px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>Phase 1: RAG Systems</h1>
+      <p>Theory notes &amp; runnable demos</p>
+    </div>
+    <nav id="topic-list" class="topic-list" aria-label="Topics"></nav>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topic-meta">
+        <span id="current-week" class="week-pill">Week 1</span>
+        <h2 id="current-title">Select a topic</h2>
+      </div>
+      <div class="tabs" role="tablist">
+        <button id="tab-theory" class="tab-btn active" role="tab" aria-selected="true">Theory</button>
+        <button id="tab-code" class="tab-btn" role="tab" aria-selected="false">Code</button>
+      </div>
+    </header>
+
+    <div class="content-wrap">
+      <div id="file-protocol-warning" class="banner-warn" style="display: none;">
+        <strong>Local server required:</strong> Browsers block <code>fetch()</code> on <code>file://</code> URLs.
+        Run <code>python -m http.server 8000</code> inside <code>rag/</code> and open
+        <code>http://localhost:8000</code>.
+      </div>
+      <div id="viewer"></div>
+    </div>
+  </main>
+
+  <script>
+    // Topic registry: { id, title, week, files? }
+    // `id` maps to `theory/<id>.md`. `files` lists progressive scripts under `code/` (defaults to `code/<id>.py`).
+    const TOPICS = [
+      {
+        id: "01_prompt_engineering",
+        title: "LLM APIs & Prompt Engineering Basics",
+        week: 1,
+        files: [
+          "code/topic_01/01_first_call.py",
+          "code/topic_01/02_temperature_and_tokens.py",
+          "code/topic_01/03_models_and_prompts.py"
+        ]
+      },
+      {
+        id: "02_why_rag",
+        title: "Why RAG Exists",
+        week: 1,
+        files: [
+          "code/topic_02/01_hallucination_without_context.py",
+          "code/topic_02/02_full_doc_vs_snippet.py",
+          "code/topic_02/03_long_context_problem.py"
+        ]
+      },
+      {
+        id: "03_structured_outputs",
+        title: "Structured Outputs (Pydantic / JSON Mode)",
+        week: 1,
+        files: [
+          "code/topic_03/01_plain_json_problem.py",
+          "code/topic_03/02_pydantic_validation.py",
+          "code/topic_03/03_retry_on_error.py"
+        ]
+      },
+      {
+        id: "04_embedding_explorer",
+        title: "Embeddings & Vector Similarity",
+        week: 1,
+        files: [
+          "code/topic_04/01_first_embedding.py",
+          "code/topic_04/02_cosine_similarity_matrix.py",
+          "code/topic_04/03_semantic_search_failures.py"
+        ]
+      },
+      {
+        id: "05_loaders_lab",
+        title: "Document Loading & Parsing",
+        week: 2,
+        files: [
+          "code/topic_05/01_load_markdown_and_code.py",
+          "code/topic_05/02_ignore_junk_files.py",
+          "code/topic_05/03_pdf_parsing_gotchas.py"
+        ]
+      },
+      {
+        id: "06_chunking_lab",
+        title: "Chunking Strategies",
+        week: 2,
+        files: [
+          "code/topic_06/01_fixed_size_chunking.py",
+          "code/topic_06/02_recursive_chunking.py",
+          "code/topic_06/03_treesitter_code_chunking.py"
+        ]
+      },
+      {
+        id: "07_vector_store_playground",
+        title: "Vector Databases & Metadata Filtering",
+        week: 2,
+        files: [
+          "code/topic_07/01_chroma_basics.py",
+          "code/topic_07/02_metadata_filtering.py",
+          "code/topic_07/03_index_folder_repo.py"
+        ]
+      },
+      {
+        id: "08_naive_rag_cli",
+        title: "Standard (Naive) RAG Pipeline",
+        week: 2,
+        files: [
+          "code/topic_08/01_basic_rag.py",
+          "code/topic_08/02_citations_and_refusal.py",
+          "code/topic_08/03_naive_rag_cli.py"
+        ]
+      },
+      {
+        id: "09_query_transform_lab",
+        title: "Query Transformation",
+        week: 3,
+        files: [
+          "code/topic_09/01_query_rewrite.py",
+          "code/topic_09/02_multi_query_expansion.py",
+          "code/topic_09/03_hyde_and_compare.py"
+        ]
+      },
+      {
+        id: "10_hybrid_search_lab",
+        title: "Hybrid Search & Reranking",
+        week: 3,
+        files: [
+          "code/topic_10/01_bm25_vs_dense.py",
+          "code/topic_10/02_hybrid_rrf.py",
+          "code/topic_10/03_cross_encoder_rerank.py"
+        ]
+      },
+      {
+        id: "11_context_packing_lab",
+        title: "Context Packing & Hierarchical Retrieval",
+        week: 4,
+        files: [
+          "code/topic_11/01_lost_in_the_middle.py",
+          "code/topic_11/02_dedup_and_token_budget.py",
+          "code/topic_11/03_repo_map_hierarchical.py"
+        ]
+      },
+      {
+        id: "12_eval_runner",
+        title: "Evaluating RAG Systems",
+        week: 4,
+        files: [
+          "code/topic_12/01_retrieval_metrics.py",
+          "code/topic_12/02_rag_triad_judge.py",
+          "code/topic_12/03_eval_runner.py",
+          "code/topic_12/04_judge_agreement.py"
+        ]
+      }
+    ];
+
+    const state = {
+      topicIndex: 0,
+      tab: "theory" // "theory" | "code"
+    };
+
+    const topicListEl = document.getElementById("topic-list");
+    const currentWeekEl = document.getElementById("current-week");
+    const currentTitleEl = document.getElementById("current-title");
+    const tabTheoryBtn = document.getElementById("tab-theory");
+    const tabCodeBtn = document.getElementById("tab-code");
+    const viewerEl = document.getElementById("viewer");
+
+    if (window.location.protocol === "file:") {
+      document.getElementById("file-protocol-warning").style.display = "block";
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function attachCopyHandler(btn, getText) {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(getText());
+          btn.textContent = "Copied!";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = "Copy";
+            btn.classList.remove("copied");
+          }, 1500);
+        } catch {
+          btn.textContent = "Failed";
+          setTimeout(() => {
+            btn.textContent = "Copy";
+          }, 1500);
+        }
+      });
+    }
+
+    function createCodeBlock(codeText, lang, headerLabel) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-block-wrapper";
+
+      const header = document.createElement("div");
+      header.className = "code-block-header";
+
+      const label = document.createElement("span");
+      label.textContent = headerLabel || lang || "text";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.className = "copy-btn";
+      copyBtn.type = "button";
+      copyBtn.textContent = "Copy";
+      attachCopyHandler(copyBtn, () => codeText);
+
+      header.appendChild(label);
+      header.appendChild(copyBtn);
+
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      if (lang) {
+        code.className = `language-${lang}`;
+      }
+      code.textContent = codeText;
+      pre.appendChild(code);
+
+      wrapper.appendChild(header);
+      wrapper.appendChild(pre);
+
+      if (window.hljs) {
+        hljs.highlightElement(code);
+      }
+
+      return wrapper;
+    }
+
+    function enhanceMarkdownCodeBlocks(container) {
+      const pres = container.querySelectorAll("pre");
+      pres.forEach((pre) => {
+        const codeEl = pre.querySelector("code");
+        const rawText = codeEl ? codeEl.textContent : pre.textContent;
+        const langMatch = codeEl ? codeEl.className.match(/language-([\w-]+)/) : null;
+        const lang = langMatch ? langMatch[1] : "";
+        const block = createCodeBlock(rawText, lang, lang || "code");
+        pre.replaceWith(block);
+      });
+    }
+
+    function renderSidebar() {
+      topicListEl.innerHTML = "";
+      let lastWeek = null;
+
+      TOPICS.forEach((topic, idx) => {
+        if (topic.week !== lastWeek) {
+          lastWeek = topic.week;
+          const weekHeader = document.createElement("div");
+          weekHeader.className = "week-label";
+          weekHeader.textContent = `Week ${topic.week}`;
+          topicListEl.appendChild(weekHeader);
+        }
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "topic-btn" + (idx === state.topicIndex ? " active" : "");
+
+        const num = topic.id.split("_")[0];
+        btn.innerHTML = `<span class="topic-num">${escapeHtml(num)}</span><span>${escapeHtml(topic.title)}</span>`;
+        btn.addEventListener("click", () => {
+          state.topicIndex = idx;
+          updateHash();
+          renderSidebar();
+          renderTopic();
+        });
+
+        topicListEl.appendChild(btn);
+      });
+    }
+
+    function updateTabsUI() {
+      const isTheory = state.tab === "theory";
+      tabTheoryBtn.classList.toggle("active", isTheory);
+      tabTheoryBtn.setAttribute("aria-selected", String(isTheory));
+      tabCodeBtn.classList.toggle("active", !isTheory);
+      tabCodeBtn.setAttribute("aria-selected", String(!isTheory));
+    }
+
+    function updateHash() {
+      const topic = TOPICS[state.topicIndex];
+      if (topic) {
+        window.location.hash = `${topic.id}/${state.tab}`;
+      }
+    }
+
+    function restoreFromHash() {
+      const raw = window.location.hash.replace(/^#/, "");
+      if (!raw) return;
+      const [id, tab] = raw.split("/");
+      const foundIdx = TOPICS.findIndex((t) => t.id === id);
+      if (foundIdx !== -1) {
+        state.topicIndex = foundIdx;
+      }
+      if (tab === "theory" || tab === "code") {
+        state.tab = tab;
+      }
+    }
+
+    async function renderTopic() {
+      const topic = TOPICS[state.topicIndex];
+      if (!topic) return;
+
+      currentWeekEl.textContent = `Week ${topic.week}`;
+      currentTitleEl.textContent = topic.title;
+      updateTabsUI();
+
+      if (state.tab === "theory") {
+        const relPath = `theory/${topic.id}.md`;
+        viewerEl.innerHTML = `<p style="color: var(--text-muted);">Loading <code>${escapeHtml(relPath)}</code>...</p>`;
+
+        try {
+          const res = await fetch(relPath, { cache: "no-store" });
+          if (!res.ok) {
+            viewerEl.innerHTML = `
+              <div class="empty-state">
+                <h3>File not added yet</h3>
+                <p>Create <code>rag/${escapeHtml(relPath)}</code> to view it here.</p>
+              </div>
+            `;
+            return;
+          }
+
+          const text = await res.text();
+          viewerEl.innerHTML = "";
+          const mdContainer = document.createElement("article");
+          mdContainer.className = "markdown-body";
+          mdContainer.innerHTML = window.marked ? marked.parse(text) : `<pre>${escapeHtml(text)}</pre>`;
+          enhanceMarkdownCodeBlocks(mdContainer);
+          viewerEl.appendChild(mdContainer);
+        } catch (err) {
+          viewerEl.innerHTML = `
+            <div class="empty-state">
+              <h3>Unable to load <code>${escapeHtml(relPath)}</code></h3>
+              <p>${escapeHtml(err.message || "Network or file:// fetch error.")}</p>
+            </div>
+          `;
+        }
+        return;
+      }
+
+      const codeFiles = topic.files && topic.files.length ? topic.files : [`code/${topic.id}.py`];
+      viewerEl.innerHTML = `<p style="color: var(--text-muted);">Loading code...</p>`;
+
+      try {
+        const loaded = await Promise.all(
+          codeFiles.map(async (relPath) => {
+            const res = await fetch(relPath, { cache: "no-store" });
+            return { relPath, ok: res.ok, text: res.ok ? await res.text() : "" };
+          })
+        );
+
+        viewerEl.innerHTML = "";
+        const available = loaded.filter((item) => item.ok);
+        if (available.length === 0) {
+          viewerEl.innerHTML = `
+            <div class="empty-state">
+              <h3>File not added yet</h3>
+              <p>Create <code>rag/${escapeHtml(codeFiles[0])}</code> to view it here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        available.forEach((item) => {
+          const block = createCodeBlock(item.text, "python", item.relPath);
+          viewerEl.appendChild(block);
+        });
+      } catch (err) {
+        viewerEl.innerHTML = `
+          <div class="empty-state">
+            <h3>Unable to load code</h3>
+            <p>${escapeHtml(err.message || "Network or file:// fetch error.")}</p>
+          </div>
+        `;
+      }
+    }
+
+    tabTheoryBtn.addEventListener("click", () => {
+      if (state.tab !== "theory") {
+        state.tab = "theory";
+        updateHash();
+        renderTopic();
+      }
+    });
+
+    tabCodeBtn.addEventListener("click", () => {
+      if (state.tab !== "code") {
+        state.tab = "code";
+        updateHash();
+        renderTopic();
+      }
+    });
+
+    window.addEventListener("hashchange", () => {
+      restoreFromHash();
+      renderSidebar();
+      renderTopic();
+    });
+
+    restoreFromHash();
+    renderSidebar();
+    renderTopic();
+  </script>
+</body>
+</html>
