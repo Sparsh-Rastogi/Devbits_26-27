@@ -66,7 +66,7 @@ col.add(
 where = {"language": args.language} if args.language else None
 q_vec = embedder.encode([args.query], normalize_embeddings=True).tolist()
 res = col.query(query_embeddings=q_vec, n_results=max(args.k * 3, 10), where=where)
-
+print(res)
 hits = []
 for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
     if args.path_prefix and not meta["file_path"].startswith(args.path_prefix):
@@ -76,6 +76,7 @@ for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distan
         break
 
 print(f"Indexed {len(chunks)} chunks from `{args.path}` | Query: '{args.query}'\n")
+# print(hits)
 for rank, (dist, meta, doc) in enumerate(hits, start=1):
     first_line = doc.splitlines()[0][:70]
     print(f"#{rank} dist={dist:.3f} | {meta['file_path']}:{meta['start_line']}-{meta['end_line']} | {first_line}")

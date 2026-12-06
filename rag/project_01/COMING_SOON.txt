@@ -1,3 +1,3 @@
-Phase 1 Project: GitHub Repository Q&A System
+Phase 1 Project: GitHub Repository Q&A System   
 
-Coming soon. `golden_questions.csv` and the project implementation will live here.
+Coming soon.

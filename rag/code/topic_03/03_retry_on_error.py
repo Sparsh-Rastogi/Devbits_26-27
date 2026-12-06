@@ -49,10 +49,10 @@ for attempt in range(1, MAX_RETRIES + 1):
     res = chat_completion(
         messages,
         model="fast",
-        temperature=0.0,
-        response_format={"type": "json_object"},
+        temperature=1.0,
+        # response_format={"type": "json_object"},
         use_cache=False,
-    )
+    )  
     results.append(res)
 
     try:

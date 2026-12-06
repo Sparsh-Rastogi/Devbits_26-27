@@ -1,13 +1,17 @@
 """Topic 5 - Step 3: PDF Parsing Gotchas (Tables & Layout).
 
-Builds a tiny 1-page sample PDF in memory containing a 2-column pricing table,
-then extracts it with `pypdf` in `plain` vs `layout` mode so you can compare!
+By default, builds a tiny 1-page sample PDF in memory so you can see how `pypdf`
+extracts a table in `plain` vs `layout` mode.
 
-Run:
+You can also parse any PDF you add to the repo via `parse_user_pdf()` or `--pdf`:
   python rag/code/topic_05/03_pdf_parsing_gotchas.py
+  python rag/code/topic_05/03_pdf_parsing_gotchas.py --pdf path/to/your.pdf
 """
 
+import argparse
 import io
+from pathlib import Path
+
 from pypdf import PdfReader
 
 
@@ -51,12 +55,38 @@ def make_sample_pdf_bytes():
     return buf.getvalue()
 
 
-pdf_bytes = make_sample_pdf_bytes()
-reader = PdfReader(io.BytesIO(pdf_bytes))
-page = reader.pages[0]
+def parse_user_pdf(pdf_path, extraction_mode="plain"):
+    """Load a user-supplied PDF from disk and return extracted text per page."""
+    path = Path(pdf_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"PDF not found: {path}")
 
-print("=== Default pypdf extract_text() ===")
-print(page.extract_text())
+    reader = PdfReader(path)
+    pages = []
+    for page_num, page in enumerate(reader.pages, start=1):
+        text = page.extract_text(extraction_mode=extraction_mode) or ""
+        pages.append((page_num, text))
+    return pages
 
-print("\n=== Layout mode extract_text(extraction_mode='layout') ===")
-print(page.extract_text(extraction_mode="layout"))
+
+parser = argparse.ArgumentParser(description="Inspect pypdf plain vs. layout text extraction.")
+#For custom pdf print... add path in default="./rag/code/topic_05/file_name.pdf"
+parser.add_argument("--pdf", default=None, help="Optional path to your own PDF file.") 
+args = parser.parse_args()
+print(args)
+if args.pdf:
+    for mode in ("plain", "layout"):
+        pages = parse_user_pdf(args.pdf, extraction_mode=mode)
+        print(f"\n=== {args.pdf} ({len(pages)} page(s), mode='{mode}') ===")
+        for page_num, text in pages:
+            print(f"\n--- Page {page_num} ---")
+            print(text)
+else:
+    reader = PdfReader(io.BytesIO(make_sample_pdf_bytes()))
+    page = reader.pages[0]
+
+    print("=== Default pypdf extract_text() ===")
+    print(page.extract_text())
+
+    print("\n=== Layout mode extract_text(extraction_mode='layout') ===")
+    print(page.extract_text(extraction_mode="layout"))

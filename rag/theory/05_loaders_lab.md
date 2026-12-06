@@ -32,7 +32,7 @@ Walk through the three progressive scripts:
 
 1. **`01_load_markdown_and_code.py`** — Walk a folder (defaults to `rag/`) and extract `.md` and `.py` files with basic character/line stats.
 2. **`02_ignore_junk_files.py`** — Apply directory, extension, lockfile, and `MAX_FILE_KB` filters and compare corpus size before vs. after.
-3. **`03_pdf_parsing_gotchas.py`** — Generate a tiny sample PDF with a 2-column table in memory and inspect how `pypdf` extracts it.
+3. **`03_pdf_parsing_gotchas.py`** — Generate a tiny sample PDF with a 2-column table in memory (or pass your own file with `--pdf`) and inspect how `pypdf` extracts it.
 
 ### Run it
 
@@ -40,13 +40,14 @@ Walk through the three progressive scripts:
 python rag/code/topic_05/01_load_markdown_and_code.py
 python rag/code/topic_05/02_ignore_junk_files.py
 python rag/code/topic_05/03_pdf_parsing_gotchas.py
+python rag/code/topic_05/03_pdf_parsing_gotchas.py --pdf path/to/your.pdf
 ```
 
 ### Tweak
 
 1. **In `01_load_markdown_and_code.py`:** Pass `--path .` (or any local repo folder) to scan a different directory.
 2. **In `02_ignore_junk_files.py`:** Change `MAX_FILE_KB = 5` vs `200` or remove `.venv` from `IGNORE_DIRS` and see how junk files inflate the total characters.
-3. **In `03_pdf_parsing_gotchas.py`:** Try `extract_text(extraction_mode="layout")` vs default `extract_text()` in `pypdf` and compare table readability.
+3. **In `03_pdf_parsing_gotchas.py`:** Drop any PDF into the repo and pass `--pdf your_file.pdf` (or call `parse_user_pdf()` directly) to compare `plain` vs `layout` extraction on real tables or multi-column papers.
 
 ### Observe
 

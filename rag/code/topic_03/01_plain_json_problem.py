@@ -1,6 +1,7 @@
 """Topic 3 - Step 1: Why Plain "Reply in JSON" Prompting Breaks.
 
-Asks the model for JSON without JSON mode or schema validation, then tries `json.loads()`.
+Even strong models often wrap JSON in ```json fences or add conversational text
+when asked for JSON without `response_format={"type": "json_object"}`, crashing `json.loads()`.
 
 Run:
   python rag/code/topic_03/01_plain_json_problem.py
@@ -13,12 +14,15 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from common import chat_completion
 
-TEMPERATURE = 0.5  # Try 0.8 or 1.0 to see formatting drift more often
+TEMPERATURE = 0.5  # Try 0.0, 0.5, 1.0
 
 messages = [
     {
         "role": "system",
-        "content": "Answer the user's question in JSON with keys: text, citations, confidence.",
+        "content": (
+            "Be helpful. Briefly answer the question, "
+            "by answering a JSON object with keys: time_minutes, citation, answer."
+        ),
     },
     {
         "role": "user",

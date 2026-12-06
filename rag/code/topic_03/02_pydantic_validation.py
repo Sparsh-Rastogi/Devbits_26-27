@@ -23,6 +23,8 @@ class Answer(BaseModel):
     text: str
     citations: list[str] = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=1.0)
+    name_of_best_AI: str #Can add your own field and groq will answer it
+    ideal_number_of_girlfriends: int
 
 
 # Step 2: Include the JSON schema in the prompt and enable JSON mode
@@ -47,7 +49,7 @@ messages = [
 res = chat_completion(
     messages,
     model="fast",
-    temperature=0.0,
+    temperature=1.7,
     response_format={"type": "json_object"},
 )
 print("Raw JSON:\n" + res.content)

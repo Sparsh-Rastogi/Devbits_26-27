@@ -12,7 +12,7 @@ import argparse
 from pathlib import Path
 
 # --- SETTINGS (tweak these!) ---
-IGNORE_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".cache", "chroma_db"}
+IGNORE_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".cache", "chroma_db"} #try removing .venv   
 IGNORE_FILES = {"package-lock.json", "poetry.lock", "yarn.lock", "uv.lock"}
 ALLOWED_EXTS = {".md", ".py", ".txt", ".json", ".yaml", ".yml"}
 MAX_FILE_KB = 100

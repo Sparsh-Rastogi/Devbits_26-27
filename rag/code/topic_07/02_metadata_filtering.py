@@ -42,6 +42,7 @@ for label, where_filter in FILTERS:
     res = col.query(query_embeddings=q_vec, n_results=3, where=where_filter)
     docs = res["documents"][0]
     metas = res["metadatas"][0]
+    # print(res["metadatas"])
     print(f"\n=== {label} ===")
     if not docs:
         print("  (0 results — filter matched nothing)")
