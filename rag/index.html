@@ -13,6 +13,11 @@
   <!-- Marked.js for Markdown rendering (CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
+  <!-- KaTeX for LaTeX math rendering (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
   <style>
     :root {
       --bg: #0d1117;
@@ -622,6 +627,34 @@
       return wrapper;
     }
 
+    function renderMarkdownWithMath(text) {
+      if (!window.marked) {
+        return `<pre>${escapeHtml(text)}</pre>`;
+      }
+
+      // Protect code spans/blocks first so `$` inside code is untouched.
+      const codeBlocks = [];
+      let safe = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, (m) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(m);
+        return `@@CODE_PLACEHOLDER_${idx}@@`;
+      });
+
+      // Protect $$...$$ and $...$ before marked.parse() mangles `_` or `\\`.
+      const mathBlocks = [];
+      const stashMath = (m) => {
+        const idx = mathBlocks.length;
+        mathBlocks.push(m);
+        return `@@MATH_PLACEHOLDER_${idx}@@`;
+      };
+      safe = safe.replace(/\$\$[\s\S]+?\$\$/g, stashMath);
+      safe = safe.replace(/(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g, stashMath);
+
+      safe = safe.replace(/@@CODE_PLACEHOLDER_(\d+)@@/g, (_, i) => codeBlocks[Number(i)]);
+      const html = marked.parse(safe);
+      return html.replace(/@@MATH_PLACEHOLDER_(\d+)@@/g, (_, i) => escapeHtml(mathBlocks[Number(i)]));
+    }
+
     function enhanceMarkdownCodeBlocks(container) {
       const pres = container.querySelectorAll("pre");
       pres.forEach((pre) => {
@@ -720,8 +753,17 @@
           viewerEl.innerHTML = "";
           const mdContainer = document.createElement("article");
           mdContainer.className = "markdown-body";
-          mdContainer.innerHTML = window.marked ? marked.parse(text) : `<pre>${escapeHtml(text)}</pre>`;
+          mdContainer.innerHTML = renderMarkdownWithMath(text);
           enhanceMarkdownCodeBlocks(mdContainer);
+          if (window.renderMathInElement) {
+            renderMathInElement(mdContainer, {
+              delimiters: [
+                { left: "$$", right: "$$", display: true },
+                { left: "$", right: "$", display: false }
+              ],
+              throwOnError: false
+            });
+          }
           viewerEl.appendChild(mdContainer);
         } catch (err) {
           viewerEl.innerHTML = `
