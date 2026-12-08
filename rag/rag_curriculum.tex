@@ -1,0 +1,467 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{parskip}
+
+% Palette
+\definecolor{Primary}{HTML}{1D4ED8}
+\definecolor{PrimarySoft}{HTML}{EFF6FF}
+\definecolor{Accent}{HTML}{0F766E}
+\definecolor{AccentSoft}{HTML}{F0FDFA}
+\definecolor{Warn}{HTML}{B45309}
+\definecolor{WarnSoft}{HTML}{FFFBEB}
+\definecolor{Slate}{HTML}{334155}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+
+% TikZ styles (all boxes use explicit text width so text wraps instead of overflowing)
+\tikzset{
+  base/.style={
+    rectangle, rounded corners=4pt, thick, align=center,
+    minimum height=0.95cm, inner sep=5pt, font=\footnotesize
+  },
+  box/.style={base, draw=Primary, fill=PrimarySoft},
+  boxteal/.style={base, draw=Accent, fill=AccentSoft},
+  boxwarn/.style={base, draw=Warn, fill=WarnSoft},
+  boxgray/.style={base, draw=BorderGray, fill=white},
+  decision/.style={
+    diamond, aspect=2, draw=Warn, fill=WarnSoft, thick, align=center,
+    inner sep=1pt, font=\scriptsize
+  },
+  arrow/.style={-{Stealth[length=2.4mm]}, thick, color=Slate}
+}
+
+% Shrinks a figure only if it is wider than the text block
+\newcommand{\fitbegin}{\centering\begin{adjustbox}{max width=\linewidth}}
+\newcommand{\fitend}{\end{adjustbox}}
+
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=2pt,topsep=3pt}
+
+\title{\textbf{RAG Systems: Visual Theory \& Architecture Guide}\\[4pt]
+\large Phase 1 Curriculum Summary (Topics 1--12)}
+\author{Devbits 26--27 $\cdot$ Practical AI Engineering}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This concise reference summarizes all 12 topics of Phase~1 (\textbf{Retrieval-Augmented Generation}), pairing minimal core theory with architectural flowcharts and illustrations. It complements the interactive demos in \texttt{rag/code/topic\_01/} through \texttt{rag/code/topic\_12/}.
+\end{abstract}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  % ---------- Indexing (offline) ----------
+  \node[font=\scriptsize\bfseries, color=Primary, anchor=west] at (-1.2,1.05) {INDEXING (offline)};
+  \node[boxgray, text width=2.0cm]  (pdf)   at (0,0)    {PDFs / documents};
+  \node[box, text width=2.2cm]      (ext)    at (3.3,0)  {Extract data (parse text)};
+  \node[box, text width=2.2cm]      (split)  at (6.6,0)  {Split into chunks};
+  \node[boxteal, text width=2.2cm]  (embc)   at (9.9,0)  {Embedding API: chunks $\rightarrow$ vectors};
+  \node[boxwarn, text width=2.2cm]  (idx)    at (13.2,0) {Build semantic index};
+
+  % ---------- Knowledge base ----------
+  \node[boxwarn, text width=2.5cm]  (kb)     at (13.2,-3.4) {\textbf{Knowledge base}\\(vector store)\\embeddings + chunks\\[1pt]{\scriptsize ChromaDB, FAISS, Pinecone, Azure Index}};
+
+  % ---------- Querying (online) ----------
+  \node[font=\scriptsize\bfseries, color=Accent, anchor=west] at (-1.2,-1.85) {QUERYING (online)};
+  \node[boxgray, text width=1.6cm]  (user)   at (0,-3.4)   {User};
+  \node[box, text width=2.0cm]      (qry)    at (3.3,-3.4) {Query};
+  \node[boxteal, text width=2.2cm]  (qemb)   at (6.6,-3.4) {Embedding API: query $\rightarrow$ vector};
+  \node[boxteal, text width=2.2cm]  (sem)    at (9.9,-3.4) {Semantic search};
+
+  % ---------- Generation ----------
+  \node[boxwarn, text width=2.2cm]  (rank)   at (13.2,-6.9) {Ranked results (top-$k$ chunks) = context};
+  \node[boxteal, text width=2.2cm]  (llm)    at (9.9,-6.9)  {Large Language Model (LLM)};
+  \node[box, text width=2.2cm]      (ans)    at (6.6,-6.9)  {Answer};
+
+  % ---------- Arrows ----------
+  \draw[arrow] (pdf) -- (ext);
+  \draw[arrow] (ext) -- (split);
+  \draw[arrow] (split) -- (embc);
+  \draw[arrow] (embc) -- (idx);
+  \draw[arrow] (idx) -- node[right,font=\scriptsize,align=left]{becomes\\our KB} (kb);
+
+  \draw[arrow] (user) -- (qry);
+  \draw[arrow] (qry) -- (qemb);
+  \draw[arrow] (qemb) -- (sem);
+  \draw[arrow] (sem.east) -- (kb.west);
+
+  \draw[arrow] (kb.south) -- node[right,font=\scriptsize,align=left]{top-$k$\\similar} (rank.north);
+  \draw[arrow] (rank) -- (llm);
+  \draw[arrow] (llm) -- (ans);
+  \draw[arrow] (ans.west) -| (user.south);
+\end{tikzpicture}
+\fitend
+\caption{End-to-end RAG pipeline: documents are chunked, embedded and indexed into a knowledge base; at query time the question is embedded, matched against the index, and the top-$k$ chunks become the LLM's context for the answer.}
+\end{figure}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=2.3cm]     (ingest) at (0,0)    {1. Load \& Filter\\(Topic 5)};
+  \node[box, text width=2.3cm]     (chunk)  at (3.4,0)  {2. Chunk + Lines\\(Topic 6)};
+  \node[box, text width=2.3cm]     (embed)  at (6.8,0)  {3. Embed \& Index\\(Topics 4, 7)};
+  \node[boxteal, text width=2.3cm] (ret)    at (10.2,0) {4. Transform \& Retrieve\\(Topics 9, 10)};
+  \node[boxteal, text width=2.3cm] (pack)   at (13.6,0) {5. Pack \& Generate\\(Topics 1--3, 8, 11)};
+  \node[boxwarn, text width=7.4cm] (eval)   at (6.8,-2.4) {6. Measure: Recall@$k$, MRR \& RAG Triad\\(Topic 12)};
+
+  \draw[arrow] (ingest) -- (chunk);
+  \draw[arrow] (chunk) -- (embed);
+  \draw[arrow] (embed) -- (ret);
+  \draw[arrow] (ret) -- (pack);
+  \draw[arrow] (pack.south) |- (eval.east);
+  \draw[arrow] (eval.west) -| (ingest.south);
+\end{tikzpicture}
+\fitend
+\caption{Phase~1 engineering loop: which curriculum topics map to which pipeline stage.}
+\end{figure}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{LLM APIs \& Prompt Engineering Basics}
+\begin{itemize}
+  \item \textbf{Role Separation:} Chat APIs take structured turns: \texttt{system} (developer rules, highest authority), \texttt{user} (input + retrieved context), and \texttt{assistant} (prior replies). Never mix untrusted user/document data into \texttt{system}.
+  \item \textbf{Sampling (\texttt{temperature}, \texttt{top\_p}):} \texttt{temperature = 0.0} produces near-deterministic outputs ideal for RAG, extraction, and judging; higher values ($0.7$--$1.5$) flatten token probabilities for variety. Tune one at a time.
+  \item \textbf{Token Limits \& \texttt{finish\_reason}:} Always inspect \texttt{finish\_reason}. \texttt{stop} means complete; \texttt{length} means the reply hit \texttt{max\_tokens} and was truncated mid-output.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=3.0cm]     (sys) at (0,0.95)  {\texttt{system} prompt\\(rules, persona, format)};
+  \node[box, text width=3.0cm]     (usr) at (0,-0.95) {\texttt{user} prompt\\(question / data)};
+  \node[boxteal, text width=3.6cm] (llm) at (5.4,0)   {LLM Decoding\\(\texttt{temperature}, \texttt{top\_p}, \texttt{max\_tokens})};
+  \node[decision, text width=1.5cm] (fin) at (9.9,0)  {\texttt{finish\_}\\\texttt{reason}?};
+  \node[boxteal, text width=2.4cm] (ok)  at (13.9,1.1)  {\texttt{stop}:\\complete};
+  \node[boxwarn, text width=2.4cm] (cut) at (13.9,-1.1) {\texttt{length}:\\truncated};
+
+  \draw[arrow] (sys.east) -- (llm.west);
+  \draw[arrow] (usr.east) -- (llm.west);
+  \draw[arrow] (llm) -- (fin);
+  \draw[arrow] (fin.north east) -- (ok.west);
+  \draw[arrow] (fin.south east) -- (cut.west);
+\end{tikzpicture}
+\fitend
+\caption{Single chat completion flow and truncation check.}
+\end{figure}
+
+% =====================================================================
+\section{Why RAG Exists}
+\begin{itemize}
+  \item \textbf{Two Standalone LLM Failures:} (1) \textbf{Knowledge cutoff}---cannot know private docs or post-training facts (causes refusals or wrong generic guesses); (2) \textbf{Hallucinations}---confidently invents plausible-sounding APIs, flags, or numbers when unsure.
+  \item \textbf{Three Strategies Compared:}
+\end{itemize}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lXXX}
+\toprule
+\textbf{Approach} & \textbf{How It Works} & \textbf{Strength} & \textbf{Limitation} \\
+\midrule
+Long-Context & Stuff full docs in prompt & Zero indexing setup & High token cost, slower latency, middle-context drops \\
+Fine-Tuning & Update model weights & Learns tone/format & Expensive updates; does not stop hallucinations or give citations \\
+\textbf{RAG} & Retrieve relevant snippets & Fresh facts, low tokens, exact citations & Bounded by retrieval quality \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[boxwarn, text width=3.8cm] (none) at (0,0)    {(a) No Context\\Refusal or hallucination};
+  \node[box, text width=3.8cm]     (full) at (5.2,0)  {(b) Full Document\\High tokens + distraction};
+  \node[boxteal, text width=3.8cm] (snip) at (10.4,0) {(c) Retrieved Snippet\\Cheap + accurate + cited};
+\end{tikzpicture}
+\fitend
+\caption{Why snippet retrieval outperforms both zero-context and full-document stuffing.}
+\end{figure}
+
+% =====================================================================
+\section{Structured Outputs (Pydantic / JSON Mode)}
+\begin{itemize}
+  \item \textbf{Why Plain JSON Prompts Fail:} Models often prepend conversational text or wrap JSON in markdown code fences, breaking \texttt{json.loads()}.
+  \item \textbf{Two-Layer Defense:} (1) Provider \textbf{JSON Mode} (\texttt{response\_format=\{"type": "json\_object"\}}) guarantees valid JSON syntax; (2) \textbf{Pydantic} (\texttt{BaseModel}) enforces required keys, types, and bounds (e.g., $0 \le \text{confidence} \le 1$).
+  \item \textbf{Validate-and-Retry:} When \texttt{ValidationError} occurs, append the error text as feedback and re-prompt so the model self-corrects.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=2.8cm]     (call)  at (0,0)    {LLM Call\\(JSON Mode + Schema)};
+  \node[boxteal, text width=3.0cm] (val)   at (4.6,0)  {Pydantic\\\texttt{model\_validate\_json}};
+  \node[decision, text width=1.1cm] (ok)   at (8.9,0)  {Valid?};
+  \node[boxteal, text width=2.6cm] (done)  at (12.9,0) {Typed Object\\(citations, score)};
+  \node[boxwarn, text width=3.8cm] (retry) at (4.6,-2.3) {Append \texttt{ValidationError}\\and retry ($< N$)};
+
+  \draw[arrow] (call) -- (val);
+  \draw[arrow] (val) -- (ok);
+  \draw[arrow] (ok) -- node[above,font=\scriptsize]{Yes} (done);
+  \draw[arrow] (ok.south) |- node[above,pos=0.75,font=\scriptsize]{No} (retry.east);
+  \draw[arrow] (retry.west) -| (call.south);
+\end{tikzpicture}
+\fitend
+\caption{Validate-and-retry loop for reliable structured outputs.}
+\end{figure}
+
+% =====================================================================
+\section{Embeddings \& Vector Similarity}
+\begin{itemize}
+  \item \textbf{Dense Meaning Vectors:} Local embedding models (e.g., \texttt{all-MiniLM-L6-v2}) map text into fixed vectors $\mathbf{v} \in \mathbb{R}^{384}$ free of API cost.
+  \item \textbf{Cosine Similarity:} For normalized vectors ($\|\mathbf{v}\|=1$), similarity simplifies to a dot product:
+  \[
+    \cos(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a} \cdot \mathbf{b}}{\|\mathbf{a}\|\|\mathbf{b}\|} \in [-1, 1]
+  \]
+  \item \textbf{Strengths vs.\ Blind Spots:} Excels on paraphrases and matching natural language to docstrings; struggles with \textbf{negation} (\emph{``not safe''} vs.\ \emph{``safe''}) and \textbf{exact identifiers} (\texttt{ERR\_TOKEN\_904}, \texttt{get\_user\_by\_id}).
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \draw[->,thick,color=Slate] (0,0) -- (4.6,0) node[right,font=\scriptsize]{dim 1};
+  \draw[->,thick,color=Slate] (0,0) -- (0,3.0) node[above,font=\scriptsize]{dim 2};
+
+  \draw[-{Stealth},very thick,color=Primary] (0,0) -- (3.0,2.1) node[above right,font=\footnotesize,color=Primary]{Query};
+  \draw[-{Stealth},thick,color=Accent] (0,0) -- (3.4,1.6) node[right,font=\footnotesize,color=Accent]{Doc A};
+  \draw[-{Stealth},thick,color=Warn] (0,0) -- (0.8,2.6) node[above,font=\footnotesize,color=Warn]{Doc B};
+
+  % angle between Query (35 deg) and Doc A (25.2 deg)
+  \draw[thick,color=Slate] (25.2:1.3) arc (25.2:35:1.3);
+  \node[font=\scriptsize,color=Slate] at (30:1.75) {$\theta$};
+
+  % legend
+  \node[boxgray, anchor=west, align=left, text width=5.6cm] at (7.0,1.5) {
+    \textcolor{Primary}{\textbf{Query:}} ``reset login''\\[2pt]
+    \textcolor{Accent}{\textbf{Doc A:}} ``rotate credentials'' (small $\theta$, high $\cos$)\\[2pt]
+    \textcolor{Warn}{\textbf{Doc B:}} ``bread recipe'' (large $\theta$, low $\cos$)
+  };
+\end{tikzpicture}
+\fitend
+\caption{Geometric intuition: smaller angle $\theta$ yields higher cosine similarity.}
+\end{figure}
+
+% =====================================================================
+\section{Document Loading \& Parsing}
+\begin{itemize}
+  \item \textbf{Clean Ingestion First:} Before chunking, filter out \texttt{.git/}, \texttt{node\_modules/}, \texttt{.venv/}, \texttt{\_\_pycache\_\_/}, lockfiles, binaries, and oversized generated files (\texttt{MAX\_FILE\_KB}).
+  \item \textbf{Metadata Preservation:} Attach \texttt{file\_path} and \texttt{language} to every loaded document for later filtering and citations.
+  \item \textbf{PDF Parsing Gotchas:} PDFs store visual coordinates, not logical tables. Naive \texttt{pypdf} extraction can collapse columns; inspect outputs and test \texttt{extraction\_mode="layout"} where needed.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[boxgray, text width=2.8cm] (raw) at (0,0)    {Raw Repository\\(50,000+ files)};
+  \node[boxwarn, text width=2.8cm] (flt) at (4.2,0)  {Filter Rules\\Ignore dirs, locks, $>100$ KB};
+  \node[box, text width=2.8cm]     (prs) at (8.4,0)  {Parsers\\UTF-8 (\texttt{.py}, \texttt{.md}) / \texttt{pypdf}};
+  \node[boxteal, text width=2.8cm] (doc) at (12.6,0) {Clean Docs\\+ \texttt{file\_path}, \texttt{language}};
+  \draw[arrow] (raw) -- (flt);
+  \draw[arrow] (flt) -- (prs);
+  \draw[arrow] (prs) -- (doc);
+\end{tikzpicture}
+\fitend
+\caption{Ingestion pipeline filtering noise before indexing.}
+\end{figure}
+
+% =====================================================================
+\section{Chunking Strategies}
+\begin{itemize}
+  \item \textbf{Why Chunk:} Whole files dilute specific facts; single lines lose context. Overlap ($10$--$20\%$) prevents losing answers at boundaries.
+  \item \textbf{Three Approaches:} (1) \textbf{Fixed-size} slices by character/token count (often cuts functions in half); (2) \textbf{Recursive} splits hierarchically on \texttt{\textbackslash nclass }, \texttt{\textbackslash ndef }, \texttt{\textbackslash n\textbackslash n}, \texttt{\textbackslash n}; (3) \textbf{Code-aware (\texttt{tree-sitter})} parses the AST to extract intact functions/classes with exact \texttt{symbol}, \texttt{start\_line}, and \texttt{end\_line}.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[boxgray, anchor=center, align=left, text width=4.6cm, font=\ttfamily\scriptsize] (code) at (0,0) {
+    1\ \ class Auth:\\
+    2\ \ \ \ def verify(tok):\\
+    3\ \ \ \ \ \ return check(tok)\\
+    4\ \ \ \ def role(uid):\\
+    5\ \ \ \ \ \ return lookup(uid)
+  };
+  \node[boxwarn, anchor=west, align=left, text width=5.6cm] (fix) at (6.2,1.0)  {\textbf{Fixed-size:} a fixed-size window cuts \texttt{verify()} mid-body (between L2 and L3)};
+  \node[boxteal, anchor=west, align=left, text width=5.6cm] (ast) at (6.2,-1.0) {\textbf{\texttt{tree-sitter}:} intact \texttt{verify} (L2--3) and \texttt{role} (L4--5), each with exact line metadata};
+  \draw[arrow] (code.east) -- (fix.west);
+  \draw[arrow] (code.east) -- (ast.west);
+\end{tikzpicture}
+\fitend
+\caption{Fixed-size splitting vs.\ AST-aware chunking with line metadata.}
+\end{figure}
+
+% =====================================================================
+\section{Vector Databases \& Metadata Filtering}
+\begin{itemize}
+  \item \textbf{Vector Store Record:} Stores \texttt{(id, document, embedding, metadata)} together (e.g., in ChromaDB) for fast similarity search.
+  \item \textbf{Pre-Filtering (\texttt{where}):} Restricts candidates by \texttt{language}, \texttt{folder}, or \texttt{path\_prefix} \emph{before} scoring similarity---removing noise from tests, docs, or unrelated languages. Handle 0-hit strict filters gracefully.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=2.8cm]     (q)   at (0,0)    {Query + Filter\\\texttt{language="python"}};
+  \node[boxwarn, text width=2.8cm] (pre) at (4.2,0)  {Metadata Pre-Filter\\(\texttt{where} clause)};
+  \node[boxteal, text width=2.8cm] (vec) at (8.4,0)  {Cosine Top-$k$\\on matching subset};
+  \node[boxgray, text width=2.8cm] (res) at (12.6,0) {Filtered Hits\\+ line metadata};
+  \draw[arrow] (q) -- (pre);
+  \draw[arrow] (pre) -- (vec);
+  \draw[arrow] (vec) -- (res);
+\end{tikzpicture}
+\fitend
+\caption{Metadata pre-filtering narrows search space prior to vector ranking.}
+\end{figure}
+
+% =====================================================================
+\section{Standard (Naive) RAG Pipeline}
+\begin{itemize}
+  \item \textbf{The Baseline:} Retrieve top-$k$ dense chunks, inject them into the prompt, and generate an answer.
+  \item \textbf{Two Guardrails:} (1) Enforce inline \texttt{[file\_path:start-end]} citations for auditability; (2) Require explicit refusal (\emph{``I don't know''}) when context lacks the answer. Answer quality tracks retrieval quality.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=2.2cm]     (q)   at (0,0)    {User Question};
+  \node[box, text width=2.2cm]     (emb) at (3.3,0)  {Embed Query};
+  \node[boxteal, text width=2.2cm] (db)  at (6.6,0)  {Vector Top-$k$};
+  \node[boxteal, text width=2.2cm] (aug) at (9.9,0)  {Prompt + Rules\\(cite + refuse)};
+  \node[boxgray, text width=2.2cm] (ans) at (13.2,0) {Cited Answer};
+  \draw[arrow] (q) -- (emb);
+  \draw[arrow] (emb) -- (db);
+  \draw[arrow] (db) -- (aug);
+  \draw[arrow] (aug) -- (ans);
+\end{tikzpicture}
+\fitend
+\caption{Standard (Naive) RAG pipeline serving as the evaluation baseline.}
+\end{figure}
+
+% =====================================================================
+\section{Query Transformation}
+\begin{itemize}
+  \item \textbf{Motivation:} Vague user queries mismatch technical code/docs. Transforming the query before retrieval boosts recall on ambiguous questions (though exact-symbol queries may do better raw).
+  \item \textbf{Three Methods:} (1) \textbf{Rewrite}: clarify into a crisp search query; (2) \textbf{Multi-Query}: generate 3--4 sub-queries and merge unique hits; (3) \textbf{HyDE}: ask the LLM to write a hypothetical answer sentence and embed \emph{that} instead of the question.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=2.0cm]     (raw)  at (0,0)    {Vague Query};
+  \node[boxteal, text width=4.6cm] (rw)   at (5.6,1.7)  {\textbf{Rewrite}\\1 clean query};
+  \node[boxteal, text width=4.6cm] (mq)   at (5.6,0)    {\textbf{Multi-Query}\\$N$ sub-queries, then union};
+  \node[boxteal, text width=4.6cm] (hyde) at (5.6,-1.7) {\textbf{HyDE}\\hypothetical answer, then embed};
+  \node[boxgray, text width=2.0cm] (ret)  at (11.4,0)   {Retriever};
+  \draw[arrow] (raw.east) -- (rw.west);
+  \draw[arrow] (raw.east) -- (mq.west);
+  \draw[arrow] (raw.east) -- (hyde.west);
+  \draw[arrow] (rw.east) -- (ret.west);
+  \draw[arrow] (mq.east) -- (ret.west);
+  \draw[arrow] (hyde.east) -- (ret.west);
+\end{tikzpicture}
+\fitend
+\caption{Query transformation strategies prior to retrieval.}
+\end{figure}
+
+% =====================================================================
+\section{Hybrid Search \& Reranking}
+\begin{itemize}
+  \item \textbf{BM25 + Dense:} BM25 captures exact error strings and symbols (\texttt{ERR\_AUTH\_4019}); dense vectors capture paraphrases and concepts.
+  \item \textbf{Reciprocal Rank Fusion (RRF):} Combines rankings without normalizing incompatible raw score scales ($k = 60$ typical):
+  \[
+    \text{RRF}(d) = \sum_{r \in \text{retrievers}} \frac{1}{k + \text{rank}_r(d)}
+  \]
+  \item \textbf{Cross-Encoder Reranker:} Reads \texttt{(query, chunk)} pairs jointly with full cross-attention on the top 10--20 RRF candidates, promoting the most accurate chunk to \#1.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=1.4cm]      (q)  at (0,0)     {Query};
+  \node[boxteal, text width=2.6cm]  (bm) at (3.8,1.2)  {BM25\\(Lexical)};
+  \node[boxteal, text width=2.6cm]  (dn) at (3.8,-1.2) {Dense\\(Semantic)};
+  \node[box, text width=2.3cm]      (rrf) at (7.9,0)   {RRF Fusion\\(top 10--20)};
+  \node[boxwarn, text width=2.3cm]  (ce) at (11.2,0)   {Cross-Encoder Reranker};
+  \node[boxgray, text width=1.4cm]  (top) at (14.0,0)  {Top\\3--5};
+  \draw[arrow] (q.east) -- (bm.west);
+  \draw[arrow] (q.east) -- (dn.west);
+  \draw[arrow] (bm.east) -- (rrf.west);
+  \draw[arrow] (dn.east) -- (rrf.west);
+  \draw[arrow] (rrf) -- (ce);
+  \draw[arrow] (ce) -- (top);
+\end{tikzpicture}
+\fitend
+\caption{Two-stage hybrid retrieval and cross-encoder reranking funnel.}
+\end{figure}
+
+% =====================================================================
+\section{Context Packing \& Hierarchical Retrieval}
+\begin{itemize}
+  \item \textbf{Lost in the Middle:} LLM accuracy drops when key evidence is buried in the middle of many chunks. Deduplicate overlaps, cap by token/character budget, and place top chunks at the start/end.
+  \item \textbf{Hierarchical Context (Repo Map):} Architecture questions (\emph{``How is this repo organized?''}) fail with local chunks alone; prepend a compact directory tree + 1-line file summaries (\texttt{--repo\_map}).
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  % Attention U-curve illustration
+  \draw[->,thick,color=Slate] (0,0) -- (5.4,0) node[right,font=\scriptsize]{Chunk position};
+  \draw[->,thick,color=Slate] (0,0) -- (0,2.6) node[above,font=\scriptsize]{Accuracy};
+  \draw[very thick,color=Primary] (0.4,2.0) .. controls (1.6,0.2) and (3.6,0.2) .. (4.8,1.9);
+  \node[font=\scriptsize,color=Accent, anchor=south west] at (0.5,2.05) {Start (high)};
+  \node[font=\scriptsize,color=Warn] at (2.6,0.2) {Middle (drop)};
+  \node[font=\scriptsize,color=Accent, anchor=south east] at (4.9,1.95) {End (high)};
+
+  % Packed prompt order
+  \node[boxteal, anchor=west, align=left, text width=5.2cm] at (7.4,1.2) {
+    \textbf{Packed prompt order:}\\[2pt]
+    1. Repo map (tree + summaries)\\
+    2. Top chunk \#1 (start)\\
+    3. Lower-ranked chunks (middle)\\
+    4. Top chunk \#2 (end)
+  };
+\end{tikzpicture}
+\fitend
+\caption{``Lost in the middle'' U-curve and hierarchical context packing.}
+\end{figure}
+
+% =====================================================================
+\section{Evaluating RAG Systems}
+\begin{itemize}
+  \item \textbf{Retrieval Metrics (Deterministic):} \textbf{Recall@$k$} checks if the expected file appears in top-$k$; \textbf{MRR} rewards ranking it higher ($\text{RR} = 1/\text{rank}$).
+  \item \textbf{Generation Metrics (RAG Triad via LLM-as-a-Judge):} Score $1$--$5$ on \textbf{Context Relevance}, \textbf{Groundedness} (no hallucinations beyond context), and \textbf{Answer Relevance}.
+  \item \textbf{Discipline:} Always compare against a \textbf{no-retrieval baseline}, and verify LLM judge agreement against $\sim 10$ hand-graded examples before trusting automated scores.
+\end{itemize}
+
+\begin{figure}[H]
+\fitbegin
+\begin{tikzpicture}
+  \node[box, text width=2.4cm]     (gold)  at (0,0)       {Golden Set\\(Question + Gold File)};
+  \node[boxteal, text width=3.2cm] (rm)    at (5.0,1.5)   {Retrieval Metrics\\Recall@$k$, MRR};
+  \node[boxteal, text width=3.4cm] (triad) at (5.0,-1.5)  {LLM Judge (RAG Triad)\\CtxRel, Ground, AnsRel};
+  \node[boxwarn, text width=2.8cm] (hum)   at (9.6,-1.5)  {Human Calibration\\($\sim 10$ hand labels)};
+  \node[boxgray, text width=2.2cm] (rep)   at (12.8,0)    {Ablation Report};
+  \draw[arrow] (gold.east) -- (rm.west);
+  \draw[arrow] (gold.east) -- (triad.west);
+  \draw[arrow] (triad) -- (hum);
+  \draw[arrow] (rm.east) -| (rep.north);
+  \draw[arrow] (hum.east) -| (rep.south);
+\end{tikzpicture}
+\fitend
+\caption{Two-part RAG evaluation: deterministic retrieval metrics plus calibrated Triad judging.}
+\end{figure}
+
+\end{document}
