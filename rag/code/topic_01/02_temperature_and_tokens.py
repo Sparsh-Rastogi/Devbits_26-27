@@ -17,7 +17,7 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 MODEL = os.getenv("GROQ_MODEL_FAST", "qwen/qwen3.8-27b")
 
 # --- SETTINGS (tweak one at a time and re-run!) ---
-TEMPERATURE = 1.5   # Try: 0.0 (repeatable), 0.7 (balanced), 1.5 (very random)
+TEMPERATURE = 1.5  # Try: 0.0 (repeatable), 0.7 (balanced), 1.5 (very random)
 TOP_P = 1.0         # Try: 0.5 vs 1.0 (usually keep 1.0 when tuning temperature)
 MAX_TOKENS = 60     # Try: 15 (truncates mid-sentence!) vs 300 (plenty of room)
 N_RUNS = 3          # Number of times to repeat the same prompt

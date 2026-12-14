@@ -49,7 +49,7 @@ messages = [
 res = chat_completion(
     messages,
     model="fast",
-    temperature=1.7,
+    temperature=2,
     response_format={"type": "json_object"},
 )
 print("Raw JSON:\n" + res.content)

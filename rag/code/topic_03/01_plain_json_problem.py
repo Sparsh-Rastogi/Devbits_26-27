@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from common import chat_completion
 
-TEMPERATURE = 0.5  # Try 0.0, 0.5, 1.0
+TEMPERATURE = 1.5  # Try 0.0, 0.5, 1.0
 
 messages = [
     {
